@@ -314,7 +314,9 @@ def create_app(  # noqa: PLR0915 - route definitions share the app's closures
     @app.get("/api/plates/{plate}/history")
     def plate_history(plate: str, _: Security) -> dict:
         p = normalize(plate)[:16]
-        return {"plate": p, "items": [public_event(e) for e in db.plate_history(p)]}
+        result = db.plate_visits(p)
+        result["items"] = [public_event(e) for e in db.plate_history(p)]
+        return result
 
     @app.delete("/api/events/{event_id}")
     def delete_event(event_id: str, user: Admin, request: Request) -> dict:

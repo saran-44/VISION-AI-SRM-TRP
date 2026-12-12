@@ -138,6 +138,32 @@ def test_analytics_and_on_campus_estimate():
     assert len(a["daily"]) == 7 and sum(a["hourly"]["IN"]) == 3
 
 
+def test_plate_visits_pairs_entry_and_exit_without_inventing_missing_data():
+    db = Database()
+    now = time.time()
+    db.insert_event(ev(plate="TN45AB1234", direction="IN", ts=now - 300))
+    db.insert_event(ev(plate="TN45AB1234", direction="OUT", ts=now - 60))
+    db.insert_event(ev(plate="TN45AB1234", direction="IN", ts=now - 30))
+    result = db.plate_visits("TN45AB1234")
+    assert len(result["visits"]) == 2
+    assert result["visits"][0]["status"] == "missing_exit"
+    assert result["visits"][1]["status"] == "entered_and_exited"
+    assert result["visits"][1]["duration_seconds"] == 240
+    assert result["unmatched_exits"] == []
+
+
+def test_excel_report_is_generated_atomically(tmp_path):
+    db = Database()
+    db.insert_event(ev(plate="TN45AB1234", direction="IN", status="accepted"))
+    from vision_ai.reporting import generate_report
+
+    out = tmp_path / "exports" / "report.xlsx"
+    path = generate_report(db, out)
+    assert path == out
+    assert path.is_file()
+    assert path.read_bytes().startswith(b"PK")
+
+
 def test_evidence_paths_cannot_escape(tmp_path):
     store = EvidenceStore(tmp_path / "evidence")
     rel = store.save("abc123", "plate", b"jpeg", time.time())

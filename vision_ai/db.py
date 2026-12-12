@@ -578,6 +578,53 @@ class Database:
         )
         return [_row_to_event(r) for r in rows]
 
+    def plate_visits(self, plate: str, limit: int = 200) -> dict:
+        """Pair trusted entry and exit events only when requested. Missing exits remain open."""
+        events = self.plate_history(plate, limit)
+        trusted = [
+            e for e in reversed(events)
+            if e["plate"] == plate
+            and e["direction"] in ("IN", "OUT", "UNKNOWN")
+            and e["status"] in ("accepted", "confirmed", "corrected")
+        ]
+        open_entry = None
+        visits = []
+        unmatched_exits = []
+        for event in trusted:
+            if event["direction"] == "IN":
+                if open_entry is not None:
+                    visits.append({
+                        "entry": open_entry,
+                        "exit": None,
+                        "duration_seconds": None,
+                        "status": "missing_exit",
+                    })
+                open_entry = event
+            elif event["direction"] == "OUT":
+                if open_entry is None:
+                    unmatched_exits.append(event)
+                else:
+                    duration = max(0.0, event["ts"] - open_entry["ts"])
+                    visits.append({
+                        "entry": open_entry,
+                        "exit": event,
+                        "duration_seconds": duration,
+                        "status": "entered_and_exited",
+                    })
+                    open_entry = None
+        if open_entry is not None:
+            visits.append({
+                "entry": open_entry,
+                "exit": None,
+                "duration_seconds": None,
+                "status": "missing_exit",
+            })
+        return {
+            "plate": plate,
+            "visits": list(reversed(visits)),
+            "unmatched_exits": list(reversed(unmatched_exits)),
+        }
+
     def delete_event(self, event_id: str) -> dict | None:
         event = self.get_event(event_id)
         if event:

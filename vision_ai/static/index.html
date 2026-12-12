@@ -520,6 +520,15 @@ async function openDetail(id){
 }
 async function plateHistory(plate){
   $("#detail").close(); $("#histForm").reset(); $("#fPlate").value = plate; showTab("history");
+  api(`/api/plates/${encodeURIComponent(plate)}/history`).then((r) => {
+    if (!r.visits?.length) return;
+    const summary = r.visits.map((v) =>
+      v.status === "entered_and_exited"
+        ? `Visit: ${when(v.entry.ts)} → ${when(v.exit.ts)} (${Math.round(v.duration_seconds / 60)} min)`
+        : `Entry: ${when(v.entry.ts)} · missing exit`
+    ).join("\n");
+    $("#histCount").title = summary;
+  }).catch(() => {});
 }
 
 /* ---------- history ---------- */
@@ -628,7 +637,7 @@ function reviewItem(e){
       h("div", {class: "muted", text: `Raw OCR: ${e.plate_raw || "—"} · OCR ${pct(e.ocr_confidence)} · weakest character ${pct(e.min_char_confidence)} · ${e.reads} reads`}),
       (e.candidates || []).length > 1 ? h("div", {class: "chips"}, e.candidates.map((c) => h("button", {class: "chip", type: "button", onclick: () => { plateIn.value = c.plate; plateIn.dispatchEvent(new Event("input")); }}, `${c.plate} (${c.reads})`))) : null,
       h("div", {class: "field"}, h("span", {class: "lab", text: "Plate number"}), plateIn),
-      h("div", {class: "grid2"}, h("div", {class: "field"}, h("span", {class: "lab", text: "Direction"}), dirSel), h("div", {class: "field"}, h("span", {class: "lab", text: "Vehicle"}), typeSel)),
+      h("div", {class: "grid2"}, h("div", {class: "field"}, h("span", {class: "lab", text: "Direction"}), dirSel), h("div", {class: "field"}, h("span", {class: "lab", text: "Detected type · reviewer can correct"}), typeSel)),
       note, msg,
       h("div", {class: "actions"}, h("button", {class: "btn danger", type: "button", onclick: () => send("reject")}, "Reject"), confirmBtn)));
   return wrap;
@@ -808,7 +817,12 @@ async function setSystem(body){
   const card = (title, rows) => h("section", {class: "panel"}, h("header", {}, h("h2", {text: title})), h("div", {class: "body"}, h("dl", {class: "kv"}, rows.flatMap(([k, v]) => [h("dt", {text: k}), h("dd", {text: v ?? "—"})]))));
   const sys = s.system;
   const cams = s.cameras.map((c) => { const st = c.pipeline?.stages_ms || {}; const f = (k) => st[k]?.p50 != null ? `${st[k].p50} / ${st[k].p95} ms` : "—";
+    const counters = c.pipeline?.counters || {};
+    const ocrReads = counters.ocr_reads || 0;
+    const blurryReads = counters.ocr_skipped_blur || 0;
+    const blurShare = ocrReads ? `${Math.round(blurryReads / ocrReads * 100)}% (${blurryReads}/${ocrReads})` : "0%";
     return card(`Camera ${c.name}`, [["Connected", c.connected ? "yes" : `no (${c.camera_error || ""})`], ["Camera FPS", c.camera_fps], ["AI FPS", c.processing_fps],
+      ["Blurry OCR reads", blurShare],
       ["Reconnects", c.reconnects], ["Vehicle detection p50/p95", f("vehicle_detection")], ["Plate detection p50/p95", f("plate_detection")], ["OCR p50/p95", f("ocr")],
       ["Frame total p50/p95", f("frame_total")], ["Capture → result p50", c.capture_to_result_ms?.p50 != null ? `${c.capture_to_result_ms.p50} ms` : "—"],
       ["Vehicle gone → event p50", c.pipeline?.event_latency_ms?.p50 != null ? `${c.pipeline.event_latency_ms.p50} ms` : "—"],

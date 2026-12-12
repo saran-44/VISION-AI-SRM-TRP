@@ -428,6 +428,28 @@ def cmd_export_verified(args) -> int:
     return 0
 
 
+def cmd_export_report(args) -> int:
+    from vision_ai.reporting import generate_report, generate_scheduled  # noqa: PLC0415
+
+    db = _db(args)
+    try:
+        if args.scheduled:
+            paths = generate_scheduled(db, args.out)
+            for kind, path in paths.items():
+                print(f"{kind}: {path}")
+        else:
+            start = end = None
+            if args.start:
+                start = float(args.start)
+            if args.end:
+                end = float(args.end)
+            path = generate_report(db, args.out, start=start, end=end)
+            print(path)
+    finally:
+        db.close()
+    return 0
+
+
 # ---- parser --------------------------------------------------------------------------------
 def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 - one flat parser definition
     # The options may be given before or after the subcommand. Subcommands use SUPPRESS so their
@@ -540,6 +562,17 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 - one flat parse
         action="store_true",
         help="also include auto-accepted (NOT human-verified)",
     )
+    report = sub.add_parser(
+        "export-report", parents=[common], help="generate an Excel report from event records"
+    )
+    report.add_argument("--out", default="exports/manual/report.xlsx")
+    report.add_argument("--start", help="start Unix timestamp")
+    report.add_argument("--end", help="end Unix timestamp")
+    report.add_argument(
+        "--scheduled",
+        action="store_true",
+        help="write daily, monthly and yearly reports",
+    )
     return p
 
 
@@ -562,6 +595,7 @@ def main(argv: list[str] | None = None) -> int:
         "benchmark": cmd_benchmark,
         "evaluate": cmd_evaluate,
         "export-verified": cmd_export_verified,
+        "export-report": cmd_export_report,
     }
     return handlers[args.cmd](args)
 

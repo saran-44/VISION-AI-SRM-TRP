@@ -335,6 +335,16 @@ def test_analytics_endpoint(api):
     assert a["entries_today"] == 1 and a["on_campus_estimate"]["approximate"] is True
 
 
+def test_plate_history_endpoint_returns_visit_states(api):
+    client, db, _, evidence = api
+    now = time.time()
+    add_event(db, evidence, status="accepted", plate="TN45AB1234", ts=now - 100)
+    add_event(db, evidence, status="accepted", plate="TN45AB1234", direction="OUT", ts=now)
+    r = client("guard").get("/api/plates/TN45AB1234/history")
+    assert r.status_code == 200
+    assert r.json()["visits"][0]["status"] == "entered_and_exited"
+
+
 # ---- command line -------------------------------------------------------------------------------
 def test_cli_refuses_lan_without_flag_and_public_ip(tmp_path, capsys):
     from vision_ai.__main__ import main

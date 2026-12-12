@@ -16,12 +16,12 @@ cd alpr
 git switch phase-1.5-validation
 python -m venv .venv
 # Windows: .venv\Scripts\activate    Linux/macOS: source .venv/bin/activate
-pip install -e ".[dashboard]" pytest
+pip install -e ".[onnx,dashboard]" pytest
 python -m vision_ai models download          # all five models, offline afterwards
-python -m pytest -q                          # expect 149 passed
+python -m pytest -q                          # last verified here: 159 passed
 ```
 
-(If `uv` is available, `uv sync --all-extras` also works; `uv.lock` is up to date.)
+(If `uv` is available, `uv sync --all-extras` also works.)
 
 ## Read first (in this order)
 
@@ -40,28 +40,29 @@ original MIT library: keep it unchanged with its licence.
 
 - Done in Phase 1.5: admin account creation fixed (first `user add` becomes admin); long waits at the
   barrier no longer dropped; two-row (motorcycle) plates read via an extended crop; default OCR
-  `cct-s-v2-global`; minimum plate width 60 px. 149 tests pass; ruff, mypy, pylint clean.
+  `cct-s-v2-global`; minimum plate width 60 px; one-sided tracks are recorded as UNKNOWN for review;
+  evidence is refreshed as the vehicle approaches; orphan evidence cleanup, repeated retention batches,
+  and string model paths are supported. Last full test run: 159 passed; Ruff clean.
+- System health shows the blurry-read share and Review labels the vehicle class as detected/editable.
+- Excel output is available via `python -m vision_ai export-report`; `--scheduled` generates the current
+  daily/monthly/yearly files when manually invoked (no background schedule is configured).
+- Trusted plate history can pair IN/OUT events and calculate duration on request.
 - Scripted scenes: 15/15 pass. Two-row plates: 100 % clean, 93 % low light, 63 % at 45 px (synthetic).
 - No real gate footage or real Tamil Nadu plate photos exist yet. **No field accuracy has been measured.**
 - Development PC: 2-core AMD A4, 3.5 GB RAM, no GPU. One camera runs at about 92 % CPU.
 
-## Remaining work (Phase 1.5 fix list, in priority order)
+## Remaining work
 
-1. #5: a vehicle seen only on one side of the line (dropout covering the crossing, track ending near
-   the line) is silently dropped. Log it as UNKNOWN with a reason, for review, when it ended near the
-   line or during a camera gap. Add a test.
-2. #9: keep updating the evidence frame (without extra OCR) while the plate grows, so the stored photo
-   is the closest view.
-3. #10: evidence files are written before the event row; a crash in between leaves orphan JPEGs. Insert
-   the row first, or sweep files with no row during retention.
-4. #11: storage-cap retention handles only 500 events per run; loop until under the limit.
-5. #12: `load_models()` should accept `str` as well as `Path`.
-6. #7 and #8: show the share of blurry reads in System health; show vehicle type as "detected type",
-   editable in review.
-7. When real footage is available: follow `docs/vision-ai-dataset.md` (split by day, frozen test set,
+1. Create a local admin account (`python -m vision_ai user add admin --role admin`) and add an IP Webcam
+   or RTSP feed from Settings → Cameras. Physical camera connectivity has not been tested here.
+2. Verify UI presentation of paired visit durations and unmatched exits; the backend returns visit
+   states, but the history page still primarily displays individual event rows.
+3. If automatic report scheduling is needed, add a scheduler; current `export-report --scheduled`
+   generates reports only when invoked.
+4. When real footage is available: follow `docs/vision-ai-dataset.md` (split by day, frozen test set,
    human-verified labels only), run `replay` + `evaluate events`, and re-check the two-row crop
    proportions (1.4x height, 30 % side padding, 0.6x width rule) and the 60 px minimum on real plates.
-8. Re-measure live performance on the gate PC with `tools/validation/live_perf.py`.
+5. Re-measure live performance on the gate PC with `tools/validation/live_perf.py`.
 
 ## Rules (must follow)
 
