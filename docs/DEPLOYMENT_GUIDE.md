@@ -4,11 +4,11 @@ From Windows PowerShell:
 
 ```powershell
 cd "E:\VISION AI\alpr"
-py -3.12 -m venv .venv
-.venv\Scripts\python.exe -m pip install -e ".[onnx,dashboard]"
-.venv\Scripts\python.exe -m vision_ai models download
+.\setup.bat
 .venv\Scripts\python.exe -m vision_ai user add admin --role admin
-.\start.ps1
+.\start.bat
 ```
 
-Stop with `Ctrl+C`. The BAT alternative is `start.bat`. Data remains in `data/`.
+The bootstrap requires Python 3.12 and internet access once to install packages and download models.
+After setup, models and inference are local. Stop with `Ctrl+C` or run `stop.bat` from another
+terminal. Data remains in `data/` and is not included in the repository.

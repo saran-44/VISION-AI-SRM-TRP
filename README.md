@@ -31,12 +31,19 @@ detection and tracking, plate reading voted over each vehicle's passage, IN/OUT 
 vehicle with photo evidence, a review queue for uncertain readings, and a signed-in dashboard. Everything
 runs on the gate PC; no cloud service is used.
 
+### Fresh Windows checkout
+
 ```powershell
-pip install -e ".[onnx,dashboard]"
-python -m vision_ai models download          # once, about 39 MB (internet needed only here)
-python -m vision_ai user add admin --role admin
-python -m vision_ai run                      # then open http://127.0.0.1:8000
+git clone https://github.com/814725105014-debug/alpr.git
+cd alpr
+.\setup.bat                                  # creates .venv, installs dependencies and models
+.\.venv\Scripts\python.exe -m vision_ai user add admin --role admin
+.\start.bat                                  # then open http://127.0.0.1:8000
 ```
+
+The initial setup needs internet access to install packages and download the local models. After
+that, inference runs locally. For PowerShell, run `.\setup.ps1` and `.\start.ps1` instead. See
+[installation and first start](docs/vision-ai-setup.md) for Linux, camera setup and troubleshooting.
 
 Add cameras in the dashboard (*Settings → Cameras*): an Android phone running IP Webcam
 (`192.168.1.7:8080`), DroidCam, an RTSP CCTV camera on the local network, a USB webcam (`0`), or `demo`.

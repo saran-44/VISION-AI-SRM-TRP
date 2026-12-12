@@ -55,6 +55,8 @@ original MIT library: keep it unchanged with its licence.
 
 1. Create a local admin account (`python -m vision_ai user add admin --role admin`) and add an IP Webcam
    or RTSP feed from Settings → Cameras. Physical camera connectivity has not been tested here.
+   Fresh Windows clones can use `setup.bat` to install dependencies and download models, then
+   `start.bat` to launch.
 2. Verify UI presentation of paired visit durations and unmatched exits; the backend returns visit
    states, but the history page still primarily displays individual event rows.
 3. If automatic report scheduling is needed, add a scheduler; current `export-report --scheduled`
